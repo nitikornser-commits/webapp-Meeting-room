@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบจองห้องประชุม - สหกรณ์จังหวัดขอนแก่น</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; }
+    .fc-header-toolbar { padding: 0.5rem; flex-wrap: wrap; gap: 0.5rem; }
+    .fc-button-primary { background-color: #059669 !important; border-color: #059669 !important; }
+    .fc-button-primary:hover { background-color: #047857 !important; border-color: #047857 !important; }
+    .fc-button-active { background-color: #065f46 !important; border-color: #065f46 !important; }
+    
+    @media print {
+      body * { visibility: hidden; }
+      #reportPrintArea, #reportPrintArea * { visibility: visible; }
+      #reportPrintArea { position: absolute; left: 0; top: 0; width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-800">
+
+  <div id="loginGate" class="fixed inset-0 bg-emerald-50 flex items-center justify-center z-[100]">
+    <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-sm text-center border-t-4 border-emerald-600">
+      <div class="mb-5 flex items-center justify-center">
+         <? if (logoUrl) { ?>
+           <img src="<?= logoUrl ?>" alt="โลโก้สำนักงาน" class="w-auto h-24 max-w-full mx-auto object-contain">
+         <? } else { ?>
+           <div class="bg-emerald-100 rounded-full w-20 h-20 flex items-center justify-center text-3xl mx-auto">🏢</div>
+         <? } ?>
+      </div>
+      <h2 class="text-2xl font-bold text-emerald-700 mb-2">ระบบจองห้องประชุม</h2>
+      <p class="text-gray-500 mb-6 text-xl">สำนักงานสหกรณ์จังหวัดขอนแก่น</p>
+      
+      <form onsubmit="event.preventDefault(); checkSecureLogin();">
+        <input type="password" id="systemPassword" class="w-full px-4 py-3 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center text-lg tracking-widest" placeholder="รหัสผ่านระบบ" required>
+        <button type="submit" id="loginBtn" class="w-full bg-emerald-600 text-white py-3 rounded-md hover:bg-emerald-700 transition font-medium text-lg shadow-md">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="mainApp" class="hidden flex flex-col min-h-screen">
+    
+    <nav class="bg-emerald-600 text-white shadow-md px-6 py-3 flex flex-wrap justify-between items-center no-print">
+      <div class="flex items-center gap-3">
+        <? if (logoUrl) { ?>
+           <img src="<?= logoUrl ?>" alt="โลโก้" class="w-auto h-12 max-w-full object-contain bg-white bg-opacity-10 p-0.5 rounded">
+        <? } ?>
+        <div>
+          <h1 class="text-xl font-bold tracking-wide">ระบบจองห้องประชุม</h1>
+          <p class="text-xs text-emerald-100">สำนักงานสหกรณ์จังหวัดขอนแก่น</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3 mt-2 sm:mt-0">
+        <span id="adminBadge" class="hidden bg-amber-400 text-amber-950 text-xs px-3 py-1.5 rounded-full font-bold shadow-sm">🔑 ผู้ดูแลระบบ</span>
+        <span id="userBadge" class="hidden bg-gray-100 text-gray-700 text-xs px-3 py-1.5 rounded-full font-bold shadow-sm">👤 ผู้ใช้งานทั่วไป</span>
+        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white text-sm px-4 py-2 rounded-lg font-bold transition shadow-sm">ออกจากระบบ</button>
+      </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <section class="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 self-start no-print">
+        <h2 class="text-lg font-bold text-gray-900 border-b pb-3 mb-4 text-emerald-600">📝 กรอกข้อมูลการจอง</h2>
+        <form id="bookingForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">ชื่อ-นามสกุล ผู้จอง <span class="text-red-500">*</span></label>
+            <input type="text" id="name" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">กลุ่มงาน <span class="text-red-500">*</span></label>
+            <select id="department" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+              <option value="" disabled selected>-- เลือกกลุ่มงาน --</option>
+              <option value="ฝ่ายบริหารทั่วไป">ฝ่ายบริหารทั่วไป</option>
+              <option value="กลุ่มจัดตั้งและส่งเสริมสหกรณ์">กลุ่มจัดตั้งและส่งเสริมสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมและพัฒนาการบริหารการจัดการสหกรณ์">กลุ่มส่งเสริมและพัฒนาการบริหารการจัดการสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมและพัฒนาธุรกิจสหกรณ์">กลุ่มส่งเสริมและพัฒนาธุรกิจสหกรณ์</option>
+              <option value="กลุ่มตรวจการสหกรณ์">กลุ่มตรวจการสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 1">กลุ่มส่งเสริมสหกรณ์ 1</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 2">กลุ่มส่งเสริมสหกรณ์ 2</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 3">กลุ่มส่งเสริมสหกรณ์ 3</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 4">กลุ่มส่งเสริมสหกรณ์ 4</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 5">กลุ่มส่งเสริมสหกรณ์ 5</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 6">กลุ่มส่งเสริมสหกรณ์ 6</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 7">กลุ่มส่งเสริมสหกรณ์ 7</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 8">กลุ่มส่งเสริมสหกรณ์ 8</option>
+              <option value="นิคมสหกรณ์ดงมูล">นิคมสหกรณ์ดงมูล</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">ห้องประชุม <span class="text-red-500">*</span></label>
+            <select id="room" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+              <option value="" disabled selected>เลือกห้องประชุม</option>
+              <option value="1.เกลียวเชือก (ความจุ 60 คน)">1. เกลียวเชือก (ความจุ 60 คน)</option>
+              <option value="2.สายรุ้ง (ความจุ 10 คน)">2. สายรุ้ง (ความจุ 10 คน)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">วันที่ต้องการจอง <span class="text-red-500">*</span></label>
+            <input type="date" id="date" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">เวลาเริ่ม <span class="text-red-500">*</span></label>
+              <input type="time" id="startTime" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">เวลาสิ้นสุด <span class="text-red-500">*</span></label>
+              <input type="time" id="endTime" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">วัตถุประสงค์การใช้งาน <span class="text-red-500">*</span></label>
+            <textarea id="purpose" required rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="ระบุเรื่องประชุม"></textarea>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">หมายเหตุ (ถ้ามี)</label>
+            <textarea id="notes" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="เช่น เครื่องเสียง, เบรก..."></textarea>
+          </div>
+          <button type="submit" id="submitBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg shadow transition">
+            ส่งคำขอจองห้องประชุม
+          </button>
+        </form>
+      </section>
+
+      <section class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
+        
+        <div class="flex flex-wrap border-b border-gray-200 mb-5 no-print gap-1 shrink-0">
+          <button onclick="switchView('pending')" id="tabPending" class="hidden py-2.5 px-4 text-gray-500 hover:text-amber-600 font-medium text-sm sm:text-base transition focus:outline-none items-center gap-2">
+            🔔 รออนุมัติ <span id="pendingBadgeCount" class="bg-red-500 text-white text-[11px] px-2 py-0.5 rounded-full font-bold shadow-sm">0</span>
+          </button>
+
+          <button onclick="switchView('calendar')" id="tabCalendar" class="py-2.5 px-4 text-emerald-600 border-b-2 border-emerald-600 font-bold text-sm sm:text-base transition focus:outline-none flex items-center gap-2">📅 ปฏิทิน</button>
+          <button onclick="switchView('list')" id="tabList" class="py-2.5 px-4 text-gray-500 hover:text-emerald-600 font-medium text-sm sm:text-base transition focus:outline-none flex items-center gap-2">📋 รายการทั้งหมด</button>
+          
+          <button onclick="switchView('report')" id="tabReport" class="hidden py-2.5 px-4 text-gray-500 hover:text-emerald-600 font-medium text-sm sm:text-base transition focus:outline-none items-center gap-2">📊 แดชบอร์ดรายงาน</button>
+        </div>
+
+        <div id="statusLegendBar" class="mb-4 p-3 bg-gray-50 rounded-xl border border-gray-200/60 flex flex-wrap gap-4 items-center justify-start text-xs sm:text-sm font-medium text-gray-600 no-print shrink-0">
+          <span class="text-gray-400 font-semibold mr-1">💡 สถานะสี:</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#F59E0B]"></span> รอดำเนินการ </span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#10B981]"></span> อนุมัติ </span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-[#EF4444]"></span> ไม่อนุมัติ </span>
+        </div>
+
+        <div id="pendingAdminView" class="hidden space-y-3 max-h-[75vh] overflow-y-auto pr-1 no-print"></div>
+
+        <div id="calendarContainer" class="no-print"><div id="calendar"></div></div>
+        
+        <div id="bookingListView" class="hidden flex-col h-[75vh] no-print">
+          <div class="bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row justify-between items-center gap-3 mb-4 shrink-0">
+            <h2 class="text-xs sm:text-base font-bold text-gray-800 flex items-center gap-2">📋 รายการข้อมูลการจองห้องประชุม</h2>
+            <div class="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
+              <select id="listRoomFilter" onchange="renderListView()" class="w-full sm:w-auto bg-white border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg focus:ring-2 focus:ring-emerald-500 block px-2.5 py-1.5 outline-none bg-white">
+                <option value="all">🏢 ทุกห้องประชุม</option>
+                <option value="1.เกลียวเชือก">1. เกลียวเชือก (60 คน)</option>
+                <option value="2.สายรุ้ง">2. สายรุ้ง (10 คน)</option>
+              </select>
+              <div class="flex items-center gap-1 bg-emerald-600 text-white rounded-lg p-1 w-full sm:w-auto justify-between sm:justify-center">
+                <button onclick="changeListMonth(-1)" class="px-2 py-1 hover:bg-emerald-700 rounded transition text-xs font-bold">◀</button>
+                <span id="listMonthDisplay" class="font-bold text-xs w-28 text-center tracking-wide">มกราคม 2567</span>
+                <button onclick="changeListMonth(1)" class="px-2 py-1 hover:bg-emerald-700 rounded transition text-xs font-bold">▶</button>
+              </div>
+            </div>
+          </div>
+          <div id="listItemsContainer" class="flex-grow space-y-4 overflow-y-auto pr-1 pb-6"></div>
+        </div>
+
+        <div id="reportContainer" class="hidden">
+          <div id="reportPrintArea">
+            <div class="flex flex-wrap justify-between items-center mb-6">
+              <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">📊 แดชบอร์ดสรุปผลการจอง</h2>
+              <div class="flex gap-2 no-print">
+                <button onclick="exportToCSV()" class="bg-green-600 hover:bg-green-700 text-white text-sm px-3 py-1.5 rounded shadow flex items-center gap-1"><span class="text-lg">📥</span> ส่งออก Excel</button>
+                <button onclick="window.print()" class="bg-gray-600 hover:bg-gray-700 text-white text-sm px-3 py-1.5 rounded shadow flex items-center gap-1"><span class="text-lg">🖨️</span> พิมพ์รายงาน</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+              <div class="bg-blue-50 border border-blue-200 p-4 rounded-xl text-center shadow-sm">
+                <div class="text-blue-500 text-sm font-bold mb-1">การจองทั้งหมด</div>
+                <div id="repTotal" class="text-3xl font-extrabold text-blue-700">0</div>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl text-center shadow-sm">
+                <div class="text-emerald-600 text-sm font-bold mb-1">อนุมัติแล้ว</div>
+                <div id="repApproved" class="text-3xl font-extrabold text-emerald-700">0</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 p-4 rounded-xl text-center shadow-sm">
+                <div class="text-amber-600 text-sm font-bold mb-1">รอดำเนินการ</div>
+                <div id="repPending" class="text-3xl font-extrabold text-amber-700">0</div>
+              </div>
+              <div class="bg-red-50 border border-red-200 p-4 rounded-xl text-center shadow-sm">
+                <div class="text-red-500 text-sm font-bold mb-1">ไม่อนุมัติ</div>
+                <div id="repRejected" class="text-3xl font-extrabold text-red-700">0</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <div class="bg-white border border-gray-200 p-4 rounded-xl shadow-sm">
+                <h3 class="text-sm font-bold text-gray-700 mb-3 text-center">สถิติการใช้งานแต่ละห้องประชุม</h3>
+                <div class="relative h-48 w-full"><canvas id="roomChart"></canvas></div>
+              </div>
+              <div class="bg-white border border-gray-200 p-4 rounded-xl shadow-sm">
+                <h3 class="text-sm font-bold text-gray-700 mb-3 text-center">สัดส่วนสถานะการจอง</h3>
+                <div class="relative h-48 w-full"><canvas id="statusChart"></canvas></div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+              <div class="bg-gray-100 px-4 py-2 border-b border-gray-200">
+                <h3 class="text-sm font-bold text-gray-700">📋 รายการข้อมูลการจอง</h3>
+              </div>
+              <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                <table class="w-full text-left text-sm text-gray-600">
+                  <thead class="bg-gray-50 sticky top-0 border-b border-gray-200 shadow-sm text-[11px] sm:text-xs uppercase text-gray-700">
+                    <tr>
+                      <th class="px-4 py-2 whitespace-nowrap">วันที่</th>
+                      <th class="px-4 py-2 whitespace-nowrap">เวลา</th>
+                      <th class="px-4 py-2 whitespace-nowrap">ห้องประชุม</th>
+                      <th class="px-4 py-2 min-w-[250px]">ผู้จอง/กลุ่มงาน</th>
+                      <th class="px-4 py-2 min-w-[250px]">วัตถุประสงค์</th>
+                      <th class="px-4 py-2 min-w-[250px]">หมายเหตุ</th>
+                      <th class="px-4 py-2 text-center whitespace-nowrap">สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportTableBody" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <footer class="w-full bg-white border-t border-gray-200 py-6 text-center text-xs sm:text-sm text-gray-500 no-print">
+      <div class="max-w-7xl mx-auto px-6 flex flex-col items-center gap-2">
+        <p class="mt-1 font-medium text-gray-600">พัฒนาโดย <span class="text-emerald-700 font-bold">นายนิธิกร เสริมปรุงสุข </span> นักวิชาการสหกรณ์ เวอร์ชัน 1.4 สงวนลิขสิทธิ์ © 2026
+      </div>
+    </footer>
+  </div>
+
+  <div id="detailModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 no-print">
+    <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+       <h3 class="text-xl font-bold text-gray-900 border-b pb-2 mb-4">🔍 รายละเอียดคำขอจอง</h3>
+       <input type="hidden" id="modalBookingId">
+       
+       <div id="modalViewMode" class="space-y-3 text-sm text-gray-700">
+         <div><span class="font-semibold text-gray-400">ผู้ขอจอง:</span> <span id="detailName" class="font-semibold text-gray-900 ml-1"></span></div>
+         <div><span class="font-semibold text-gray-400">กลุ่มงาน:</span> <span id="detailDept" class="font-semibold text-gray-900 ml-1"></span></div>
+         <div><span class="font-semibold text-gray-400">ห้องประชุม:</span> <span id="detailRoom" class="font-semibold text-emerald-700 ml-1"></span></div>
+         <div><span class="font-semibold text-gray-400">วันที่จอง:</span> <span id="detailDate" class="font-semibold text-gray-900 ml-1"></span></div>
+         <div><span class="font-semibold text-gray-400">ช่วงเวลา:</span> <span id="detailTime" class="font-semibold text-gray-900 ml-1"></span></div>
+         <div>
+            <span class="font-semibold text-gray-400">วัตถุประสงค์:</span>
+            <p id="detailPurpose" class="mt-1 bg-gray-50 p-2.5 rounded-lg text-gray-800 border border-gray-100 break-words"></p>
+         </div>
+         <div>
+            <span class="font-semibold text-gray-400">หมายเหตุเพิ่มเติม:</span>
+            <p id="detailNotes" class="mt-1 bg-amber-50/60 p-2.5 rounded-lg text-amber-900 border border-amber-100 break-words italic font-medium"></p>
+         </div>
+         <div class="flex items-center gap-2 mt-2">
+            <span class="font-semibold text-gray-400">สถานะ:</span> 
+            <span id="detailStatus" class="text-xs px-2.5 py-1 rounded-full font-bold shadow-sm"></span>
+         </div>
+       </div>
+
+       <div id="modalEditMode" class="space-y-3 text-sm text-gray-700 hidden">
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">ชื่อ-นามสกุล ผู้จอง <span class="text-red-500">*</span></label>
+           <input type="text" id="editName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+         </div>
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">กลุ่มงาน <span class="text-red-500">*</span></label>
+           <select id="editDept" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+              <option value="ฝ่ายบริหารทั่วไป">ฝ่ายบริหารทั่วไป</option>
+              <option value="กลุ่มจัดตั้งและส่งเสริมสหกรณ์">กลุ่มจัดตั้งและส่งเสริมสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมและพัฒนาการบริหารการจัดการสหกรณ์">กลุ่มส่งเสริมและพัฒนาการบริหารการจัดการสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมและพัฒนาธุรกิจสหกรณ์">กลุ่มส่งเสริมและพัฒนาธุรกิจสหกรณ์</option>
+              <option value="กลุ่มตรวจการสหกรณ์">กลุ่มตรวจการสหกรณ์</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 1">กลุ่มส่งเสริมสหกรณ์ 1</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 2">กลุ่มส่งเสริมสหกรณ์ 2</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 3">กลุ่มส่งเสริมสหกรณ์ 3</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 4">กลุ่มส่งเสริมสหกรณ์ 4</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 5">กลุ่มส่งเสริมสหกรณ์ 5</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 6">กลุ่มส่งเสริมสหกรณ์ 6</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 7">กลุ่มส่งเสริมสหกรณ์ 7</option>
+              <option value="กลุ่มส่งเสริมสหกรณ์ 8">กลุ่มส่งเสริมสหกรณ์ 8</option>
+              <option value="นิคมสหกรณ์ดงมูล">นิคมสหกรณ์ดงมูล</option>
+           </select>
+         </div>
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">ห้องประชุม <span class="text-red-500">*</span></label>
+           <select id="editRoom" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+             <option value="1.เกลียวเชือก (ความจุ 60 คน)">1. เกลียวเชือก (ความจุ 60 คน)</option>
+             <option value="2.สายรุ้ง (ความจุ 10 คน)">2. สายรุ้ง (ความจุ 10 คน)</option>
+           </select>
+         </div>
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">วันที่ต้องการจอง <span class="text-red-500">*</span></label>
+           <input type="date" id="editDate" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+         </div>
+         <div class="grid grid-cols-2 gap-3">
+           <div>
+             <label class="block text-xs font-semibold text-gray-500 mb-1">เวลาเริ่ม <span class="text-red-500">*</span></label>
+             <input type="time" id="editStartTime" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+           </div>
+           <div>
+             <label class="block text-xs font-semibold text-gray-500 mb-1">เวลาสิ้นสุด <span class="text-red-500">*</span></label>
+             <input type="time" id="editEndTime" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+           </div>
+         </div>
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">วัตถุประสงค์การใช้งาน <span class="text-red-500">*</span></label>
+           <textarea id="editPurpose" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+         </div>
+         <div>
+           <label class="block text-xs font-semibold text-gray-500 mb-1">หมายเหตุ (ถ้ามี)</label>
+           <textarea id="editNotes" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+         </div>
+         <div class="flex gap-2 pt-2">
+           <button onclick="saveBookingEdit()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-bold shadow-md transition">💾 บันทึกแก้ไข</button>
+           <button onclick="toggleEditMode(false)" class="w-full bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 rounded-lg font-medium transition">❌ ยกเลิก</button>
+         </div>
+       </div>
+       
+       <div id="adminActionSection" class="mt-6 flex flex-col gap-3 hidden">
+          <div class="flex w-full gap-2">
+            <button onclick="handleAdminAction('อนุมัติ')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-lg font-bold shadow-md transition">✅ อนุมัติ</button>
+            <button onclick="handleAdminAction('ไม่อนุมัติ')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-lg font-bold shadow-md transition">❌ ไม่อนุมัติ</button>
+          </div>
+          <div class="flex w-full gap-2">
+            <button onclick="toggleEditMode(true)" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-2.5 rounded-lg font-bold shadow-md transition flex items-center justify-center gap-1">✏️ แก้ไข</button>
+            <button onclick="deleteBookingAction()" class="w-full sm:w-auto bg-gray-600 hover:bg-gray-800 text-white py-2.5 px-4 rounded-lg font-bold shadow-md transition flex items-center justify-center gap-1">🗑️ ลบ</button>
+          </div>
+       </div>
+       <button onclick="closeModal()" id="btnCloseModal" class="w-full mt-3 bg-gray-100 hover:bg-gray-200 text-gray-800 py-2.5 rounded-lg font-medium transition">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <script>
+    let calendar;
+    let currentRole = 'guest';
+    let runtimeSessionKey = ''; 
+    let globalBookings = [];
+    let currentListDate = new Date(); 
+    
+    let chartInstanceRoom = null;
+    let chartInstanceStatus = null;
+    
+    function checkSecureLogin() {
+      const pwd = document.getElementById('systemPassword').value;
+      const loginBtn = document.getElementById('loginBtn');
+      loginBtn.disabled = true; loginBtn.innerText = 'กำลังตรวจสอบ...';
+      
+      google.script.run
+        .withSuccessHandler(res => {
+          loginBtn.disabled = false; loginBtn.innerText = 'เข้าสู่ระบบ';
+          if (res.success) {
+            currentRole = res.role; runtimeSessionKey = pwd; 
+            unlockSystem();
+          } else {
+            Swal.fire({ icon: 'error', title: 'การเข้าถึงล้มเหลว', text: res.message });
+            document.getElementById('systemPassword').value = '';
+          }
+        })
+        .withFailureHandler(err => {
+          loginBtn.disabled = false; loginBtn.innerText = 'เข้าสู่ระบบ';
+          Swal.fire('Error', err.message, 'error');
+        }).verifySystemPassword(pwd);
+    }
+
+    // ฟังก์ชันจัดการการแสดงผลเมื่อเข้าสู่ระบบสำเร็จ (กำหนดสิทธิ์ Admin / User)
+    function unlockSystem() {
+      document.getElementById('loginGate').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      
+      const tabPending = document.getElementById('tabPending');
+      const tabReport = document.getElementById('tabReport');
+      
+      if (currentRole === 'admin') {
+        document.getElementById('adminBadge').classList.remove('hidden');
+        document.getElementById('userBadge').classList.add('hidden');
+        tabPending.classList.remove('hidden'); tabPending.classList.add('flex');
+        tabReport.classList.remove('hidden'); tabReport.classList.add('flex'); // แสดงแท็บรายงานให้ Admin
+      } else {
+        document.getElementById('adminBadge').classList.add('hidden');
+        document.getElementById('userBadge').classList.remove('hidden');
+        tabPending.classList.add('hidden'); tabPending.classList.remove('flex');
+        tabReport.classList.add('hidden'); tabReport.classList.remove('flex'); // ซ่อนแท็บรายงานสำหรับ User
+        // รีเซ็ตหน้าต่างกลับไปที่ปฏิทินเผื่อมีบัคค้างอยู่หน้ารายงาน
+        switchView('calendar');
+      }
+      initCalendar(); fetchAndRenderEvents();
+    }
+
+    function logout() {
+      currentRole = 'guest'; runtimeSessionKey = '';
+      document.getElementById('systemPassword').value = '';
+      document.getElementById('loginGate').classList.remove('hidden'); 
+      document.getElementById('mainApp').classList.add('hidden');
+      // คืนค่าแท็บกลับเป็นซ่อนตอนล็อกเอาท์
+      document.getElementById('tabReport').classList.add('hidden');
+      document.getElementById('tabReport').classList.remove('flex');
+    }
+
+    function switchView(viewType) {
+      document.getElementById('pendingAdminView').classList.add('hidden');
+      document.getElementById('calendarContainer').classList.add('hidden');
+      document.getElementById('bookingListView').classList.add('hidden');
+      document.getElementById('bookingListView').classList.remove('flex');
+      document.getElementById('reportContainer').classList.add('hidden');
+      document.getElementById('statusLegendBar').classList.add('hidden');
+      
+      const tPen = document.getElementById('tabPending');
+      const tCal = document.getElementById('tabCalendar');
+      const tList = document.getElementById('tabList');
+      const tRep = document.getElementById('tabReport');
+
+      const baseClass = "py-2.5 px-4 text-gray-500 hover:text-emerald-600 font-medium text-sm sm:text-base transition focus:outline-none flex items-center gap-2";
+      tCal.className = tList.className = baseClass;
+      
+      // กำหนด Class ให้แท็บที่ถูกซ่อนตาม Role
+      tPen.className = currentRole === 'admin' ? "py-2.5 px-4 text-gray-500 hover:text-amber-600 font-medium text-sm sm:text-base transition focus:outline-none flex items-center gap-2" : "hidden";
+      tRep.className = currentRole === 'admin' ? baseClass : "hidden";
+
+      const activeClass = "py-2.5 px-4 text-emerald-600 border-b-2 border-emerald-600 font-bold text-sm sm:text-base transition focus:outline-none flex items-center gap-2";
+      const activePendingClass = "py-2.5 px-4 text-amber-600 border-b-2 border-amber-500 font-bold text-sm sm:text-base transition focus:outline-none flex items-center gap-2";
+
+      if (viewType === 'pending') {
+        document.getElementById('pendingAdminView').classList.remove('hidden'); 
+        tPen.className = activePendingClass;
+      } else if (viewType === 'calendar') {
+        document.getElementById('calendarContainer').classList.remove('hidden'); 
+        document.getElementById('statusLegendBar').classList.remove('hidden');
+        tCal.className = activeClass;
+        if (calendar) calendar.updateSize();
+      } else if (viewType === 'list') {
+        document.getElementById('bookingListView').classList.remove('hidden'); 
+        document.getElementById('bookingListView').classList.add('flex'); 
+        document.getElementById('statusLegendBar').classList.remove('hidden');
+        tList.className = activeClass;
+        renderListView(); 
+      } else if (viewType === 'report' && currentRole === 'admin') { // เพิ่มเงื่อนไขเพื่อความปลอดภัย 2 ชั้น
+        document.getElementById('reportContainer').classList.remove('hidden');
+        tRep.className = activeClass;
+      }
+    }
+
+    function initCalendar() {
+      const el = document.getElementById('calendar');
+      if (!el) return;
+      calendar = new FullCalendar.Calendar(el, {
+        initialView: 'dayGridMonth',
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
+        locale: 'th',
+        eventClick: function(info) { openModalFromObj(info.event.extendedProps, info.event.id); },
+        height: 'auto'
+      });
+      calendar.render();
+    }
+
+    function fetchAndRenderEvents() {
+      if (!calendar) return;
+      calendar.removeAllEvents();
+      google.script.run
+        .withSuccessHandler(bookings => {
+          globalBookings = bookings; 
+          renderListView(); 
+          if (currentRole === 'admin') {
+            renderDashboard(bookings); // โหลด Dashboard เฉพาะแอดมินเท่านั้น
+            renderPendingAdmin(bookings);
+          }
+
+          bookings.forEach(b => {
+            let color = '#F59E0B';
+            if (b.status === 'อนุมัติ') color = '#10B981';
+            if (b.status === 'ไม่อนุมัติ') color = '#EF4444';
+            calendar.addEvent({
+              id: b.id, title: `${b.room.split(' ')[0]} - ${b.name}`,
+              start: `${b.date}T${b.startTime}`, end: `${b.date}T${b.endTime}`,
+              backgroundColor: color, borderColor: color, extendedProps: b
+            });
+          });
+        }).getBookings();
+    }
+
+    function formatThaiDate(dStr) {
+      if(!dStr) return ''; const p = dStr.split('-'); return `${p[2]}/${p[1]}/${parseInt(p[0]) + 543}`;
+    }
+
+    function renderPendingAdmin(bookings) {
+      const pendingItems = bookings.filter(b => b.status === 'รอดำเนินการ');
+      const countBadge = document.getElementById('pendingBadgeCount');
+      if(countBadge) countBadge.innerText = pendingItems.length;
+
+      const container = document.getElementById('pendingAdminView');
+      if (pendingItems.length === 0) {
+        container.innerHTML = `<div class="text-center py-16 text-gray-400 font-medium bg-white rounded-xl border border-gray-100 shadow-sm">🎉 ไม่มีรายการรออนุมัติค้างในระบบ</div>`;
+        return;
+      }
+
+      let html = '';
+      pendingItems.sort((a, b) => new Date(a.date) - new Date(b.date)).forEach(b => {
+         html += `
+         <div class="bg-white rounded-xl border-l-4 border-l-amber-500 border-t border-r border-b border-gray-200 shadow-sm p-4 hover:shadow-md transition">
+            <div class="flex flex-col md:flex-row justify-between md:items-center gap-4">
+               <div class="flex-grow">
+                 <div class="flex items-center gap-2 mb-1.5">
+                   <h4 class="font-bold text-gray-900 text-base md:text-lg">${b.room}</h4>
+                 </div>
+                 <p class="text-base font-semibold text-emerald-700">📅 ${formatThaiDate(b.date)} | ⏰ ${b.startTime} - ${b.endTime} น.</p>
+                 <p class="text-base text-gray-500 mt-1.5 bg-gray-50 p-2 rounded border border-gray-100">🎯 <span class="font-medium">:</span> ${b.purpose}</p>
+                 ${b.notes ? `<p class="text-base text-amber-700 mt-1 bg-amber-50 p-2 rounded border border-amber-100 italic">📝 <span class="font-medium ">หมายเหตุ:</span> ${b.notes}</p>` : ''}
+                 <p class="text-base text-gray-700 mt-1">👤 <span class="font-medium">${b.name}</span> (${b.department})</p>
+               </div>
+               
+               <div class="flex flex-wrap gap-2 md:flex-col md:w-32 justify-center">
+                 <button onclick="inlineAdminAction('${b.id}', 'อนุมัติ')" class="w-full flex-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-sm font-bold shadow-sm transition">✅ อนุมัติ</button>
+                 <button onclick="inlineAdminAction('${b.id}', 'ไม่อนุมัติ')" class="w-full flex-1 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg text-sm font-bold shadow-sm transition">❌ ไม่อนุมัติ</button>
+                 <div class="w-full flex gap-2">
+                   <button onclick="inlineEditAction('${b.id}')" class="w-full bg-amber-500 hover:bg-amber-600 text-white px-2 py-1.5 rounded-lg text-xs font-bold shadow-sm transition">✏️ แก้ไข</button>
+                   <button onclick="inlineDeleteAction('${b.id}')" class="w-full bg-gray-600 hover:bg-gray-700 text-white px-2 py-1.5 rounded-lg text-xs font-bold shadow-sm transition">🗑️ ลบ</button>
+                 </div>
+               </div>
+            </div>
+         </div>
+         `;
+      });
+      container.innerHTML = html;
+    }
+
+    function inlineAdminAction(id, status) {
+      Swal.fire({ title: 'ยืนยัน?', text: `ต้องการเปลี่ยนสถานะเป็น "${status}" ใช่หรือไม่?`, icon: 'question', showCancelButton: true, confirmButtonColor: '#059669', confirmButtonText: 'บันทึกสถานะ'
+      }).then((r) => {
+        if (r.isConfirmed) {
+          Swal.fire({ title: 'กำลังบันทึก...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+          google.script.run.withSuccessHandler(res => {
+            if (res.success) { Swal.fire('สำเร็จ!', res.message, 'success'); fetchAndRenderEvents(); } 
+            else Swal.fire('ล้มเหลว', res.message, 'error');
+          }).updateBookingStatus(id, status, runtimeSessionKey);
+        }
+      });
+    }
+
+    function inlineDeleteAction(id) {
+      Swal.fire({ title: 'ยืนยันลบ?', text: "ลบแล้วกู้คืนไม่ได้!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#DC2626', confirmButtonText: 'ลบทิ้งถาวร'
+      }).then((r) => {
+        if (r.isConfirmed) {
+          Swal.fire({ title: 'กำลังลบ...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+          google.script.run.withSuccessHandler(res => {
+            if (res.success) { Swal.fire('สำเร็จ!', res.message, 'success'); fetchAndRenderEvents(); } 
+            else Swal.fire('ล้มเหลว', res.message, 'error');
+          }).deleteBookingRecord(id, runtimeSessionKey);
+        }
+      });
+    }
+
+    function inlineEditAction(id) {
+      openModalFromId(id);
+      toggleEditMode(true);
+    }
+
+    function changeListMonth(offset) {
+      currentListDate.setMonth(currentListDate.getMonth() + offset);
+      renderListView();
+    }
+
+    function renderListView() {
+      const container = document.getElementById('listItemsContainer');
+      if (!container) return;
+
+      const tM = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+      const targetYear = currentListDate.getFullYear();
+      const targetMonth = currentListDate.getMonth() + 1;
+      
+      document.getElementById('listMonthDisplay').innerText = `${tM[targetMonth-1]} ${targetYear + 543}`;
+      const roomFilter = document.getElementById('listRoomFilter').value;
+
+      const filtered = globalBookings.filter(b => {
+        if (!b.date) return false;
+        const [y, m, d] = b.date.split('-');
+        const isSameMonth = (parseInt(y) === targetYear) && (parseInt(m) === targetMonth);
+        const isSameRoom = (roomFilter === 'all') || b.room.includes(roomFilter);
+        return isSameMonth && isSameRoom;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-16 text-gray-400 font-medium bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col items-center justify-center gap-2"><span class="text-3xl">📭</span> ไม่มีข้อมูลการจองห้องประชุมในเดือนนี้</div>`;
+        return;
+      }
+
+      filtered.sort((a, b) => b.date !== a.date ? b.date.localeCompare(a.date) : b.startTime.localeCompare(a.startTime));
+
+      const grp = {};
+      filtered.forEach(b => {
+        const dk = b.date;
+        if (!grp[dk]) {
+           const p = dk.split('-');
+           grp[dk] = { short: `${p[2]}/${p[1]}/${parseInt(p[0])+543}`, items: [] };
+        }
+        grp[dk].items.push(b);
+      });
+
+      let html = '';
+      Object.keys(grp).sort().reverse().forEach(dk => {
+        html += `<div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm"><div class="mb-3 border-b border-gray-100 pb-2"><span class="bg-emerald-100 text-emerald-800 font-extrabold text-xs px-2.5 py-1 rounded">📅 วันที่ ${grp[dk].short}</span></div><div class="grid grid-cols-1 lg:grid-cols-2 gap-3">`;
+        
+        grp[dk].items.forEach(b => {
+          let sC = b.status === 'อนุมัติ' ? 'bg-emerald-500' : (b.status === 'ไม่อนุมัติ' ? 'bg-red-500' : 'bg-amber-500');
+          let bS = b.status === 'อนุมัติ' ? 'bg-emerald-50 text-emerald-700' : (b.status === 'ไม่อนุมัติ' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700');
+          
+          html += `
+          <div onclick="openModalFromId('${b.id}')" class="flex border border-gray-200 rounded-xl overflow-hidden cursor-pointer hover:border-emerald-300 hover:shadow-md bg-white transition group">
+            <div class="w-2 ${sC}"></div>
+            <div class="p-3 flex-grow text-sm flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-start mb-1.5">
+                  <span class="font-bold text-gray-800 group-hover:text-emerald-700 transition">${b.room.split(' ')[0]}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded font-bold ${bS}">${b.status}</span>
+                </div>
+                <p class="text-emerald-600 font-semibold text-xs mb-1 bg-emerald-50 w-max px-1.5 py-0.5 rounded">⏰ ${b.startTime} - ${b.endTime} น.</p>
+                <p class="text-gray-600 text-sm truncate max-w-[200px]" title="${b.purpose}">🎯: ${b.purpose} </p>
+              </div>
+              <p class="text-gray-500 text-sm mt-2 border-t pt-2 font-medium">👤: ${b.name} <span class="text-gray-400 font-normal">(${b.department})</span></p>
+            </div>
+          </div>`;
+        });
+        html += `</div></div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderDashboard(bookings) {
+      let appr = 0, pend = 0, rej = 0; let rStats = {};
+      bookings.forEach(b => { 
+        if (b.status === 'อนุมัติ') appr++; else if (b.status === 'ไม่อนุมัติ') rej++; else pend++; 
+        let rName = b.room.split(' ')[0]; rStats[rName] = (rStats[rName] || 0) + 1; 
+      });
+      document.getElementById('repTotal').innerText = bookings.length; 
+      document.getElementById('repApproved').innerText = appr; 
+      document.getElementById('repPending').innerText = pend; 
+      document.getElementById('repRejected').innerText = rej; 
+      
+      if (chartInstanceRoom) chartInstanceRoom.destroy(); 
+      chartInstanceRoom = new Chart(document.getElementById('roomChart'), { 
+        type: 'bar', data: { labels: Object.keys(rStats), datasets: [{ label: 'จำนวน', data: Object.values(rStats), backgroundColor: '#3B82F6', borderRadius: 4 }] }, 
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: {display: false} } } 
+      });
+      
+      if (chartInstanceStatus) chartInstanceStatus.destroy(); 
+      chartInstanceStatus = new Chart(document.getElementById('statusChart'), { 
+        type: 'doughnut', data: { labels: ['อนุมัติ', 'รอดำเนินการ', 'ไม่อนุมัติ'], datasets: [{ data: [appr, pend, rej], backgroundColor: ['#10B981', '#F59E0B', '#EF4444'], borderWidth: 0 }] }, 
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels:{ font:{family:'Sarabun'} } } } } 
+      });
+      
+      let tHtml = ''; 
+      [...bookings].sort((a,b) => b.date.localeCompare(a.date)).forEach(b => { 
+        let stClass = b.status === 'อนุมัติ' ? 'bg-emerald-100 text-emerald-700' : (b.status === 'ไม่อนุมัติ' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'); 
+        tHtml += `<tr class="hover:bg-gray-50 transition"> 
+          <td class="px-4 py-3 whitespace-nowrap font-medium">${formatThaiDate(b.date)}</td> 
+          <td class="px-4 py-3 whitespace-nowrap">${b.startTime}-${b.endTime}</td> 
+          <td class="px-4 py-3 whitespace-nowrap">${b.room.split(' ')[0]}</td> 
+          <td class="px-4 py-3"><div class="font-medium">${b.name}</div><div class="text-xs text-gray-400">${b.department}</div></td>
+          <td class="px-4 py-3 truncate max-w-[150px]" title="${b.purpose}">${b.purpose}</td>
+          <td class="px-4 py-3 truncate max-w-[120px] text-amber-800 italic" title="${b.notes || '-'}">${b.notes || '-'}</td>
+          <td class="px-4 py-3 text-center whitespace-nowrap"><span class="text-[11px] px-2.5 py-1 rounded-full font-bold ${stClass}">${b.status}</span></td>
+        </tr>`;
+      });
+      document.getElementById('reportTableBody').innerHTML = tHtml;
+    }
+
+    function exportToCSV() {
+      let csv = "ID,วันที่,เวลาเริ่ม,เวลาสิ้นสุด,ผู้จอง,กลุ่มงาน,ห้องประชุม,วัตถุประสงค์,หมายเหตุ,สถานะ\n";
+      globalBookings.forEach(b => {
+        csv += [`"${b.id}"`,`"${formatThaiDate(b.date)}"`,`"${b.startTime}"`,`"${b.endTime}"`,`"${b.name}"`,`"${b.department}"`,`"${b.room}"`,`"${b.purpose ? b.purpose.replace(/"/g, '""') : ''}"`,`"${b.notes ? b.notes.replace(/"/g, '""') : ''}"`,`"${b.status}"`].join(",") + "\n";
+      });
+      const blob = new Blob(["\uFEFF" + csv], { type: 'text/csv;charset=utf-8;' }); 
+      const url = URL.createObjectURL(blob); const link = document.createElement("a"); 
+      link.setAttribute("href", url); link.setAttribute("download", `รายงานการจอง_${new Date().toISOString().slice(0,10)}.csv`); 
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault(); const btn = document.getElementById('submitBtn'); btn.disabled = true;
+      const f = { 
+        name: document.getElementById('name').value, department: document.getElementById('department').value, room: document.getElementById('room').value, 
+        date: document.getElementById('date').value, startTime: document.getElementById('startTime').value, endTime: document.getElementById('endTime').value, 
+        purpose: document.getElementById('purpose').value, notes: document.getElementById('notes').value 
+      };
+      if (f.startTime >= f.endTime) { Swal.fire('ผิดพลาด', 'เวลาสิ้นสุดต้องมากกว่าเวลาเริ่ม', 'error'); btn.disabled = false; return; } 
+      google.script.run.withSuccessHandler(res => { 
+        btn.disabled = false; 
+        if (res.success) { Swal.fire('สำเร็จ!', res.message, 'success'); document.getElementById('bookingForm').reset(); fetchAndRenderEvents(); } 
+        else Swal.fire('ล้มเหลว', res.message, 'error'); 
+      }).submitBooking(f);
+    }
+
+    function openModalFromId(id) { const b = globalBookings.find(x => x.id === id); if(b) openModalFromObj(b, id); }
+
+    function openModalFromObj(props, id) { 
+      document.getElementById('modalBookingId').value = id; 
+      
+      document.getElementById('detailName').innerText = props.name; 
+      document.getElementById('detailDept').innerText = props.department || '-'; 
+      document.getElementById('detailRoom').innerText = props.room; 
+      document.getElementById('detailDate').innerText = formatThaiDate(props.date); 
+      document.getElementById('detailTime').innerText = `${props.startTime} - ${props.endTime} น.`;
+      document.getElementById('detailPurpose').innerText = props.purpose || '-';
+      document.getElementById('detailNotes').innerText = props.notes || 'ไม่มีหมายเหตุ';
+      const stEl = document.getElementById('detailStatus');
+      stEl.innerText = props.status; stEl.className = "text-xs px-2.5 py-1 rounded-full font-bold shadow-sm " + (props.status === 'อนุมัติ' ? "bg-emerald-100 text-emerald-700" : (props.status === 'ไม่อนุมัติ' ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"));
+
+      document.getElementById('editName').value = props.name;
+      document.getElementById('editDept').value = props.department || '';
+      document.getElementById('editRoom').value = props.room;
+      document.getElementById('editDate').value = props.date;
+      document.getElementById('editStartTime').value = props.startTime;
+      document.getElementById('editEndTime').value = props.endTime;
+      document.getElementById('editPurpose').value = props.purpose || '';
+      document.getElementById('editNotes').value = props.notes || '';
+
+      toggleEditMode(false); 
+      
+      document.getElementById('adminActionSection').classList.toggle('hidden', currentRole !== 'admin');
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function toggleEditMode(isEdit) {
+      document.getElementById('modalViewMode').classList.toggle('hidden', isEdit);
+      document.getElementById('modalEditMode').classList.toggle('hidden', !isEdit);
+      document.getElementById('btnCloseModal').classList.toggle('hidden', isEdit);
+      if (currentRole === 'admin') document.getElementById('adminActionSection').classList.toggle('hidden', isEdit);
+    }
+
+    function saveBookingEdit() {
+      const id = document.getElementById('modalBookingId').value;
+      const f = {
+        name: document.getElementById('editName').value.trim(), department: document.getElementById('editDept').value, room: document.getElementById('editRoom').value,
+        date: document.getElementById('editDate').value, startTime: document.getElementById('editStartTime').value, endTime: document.getElementById('editEndTime').value,
+        purpose: document.getElementById('editPurpose').value.trim(), notes: document.getElementById('editNotes').value.trim()
+      };
+      if (!f.name || !f.department || !f.room || !f.date || !f.startTime || !f.endTime || !f.purpose) { Swal.fire('ผิดพลาด', 'กรอกข้อมูล * ให้ครบถ้วน', 'warning'); return; }
+      if (f.startTime >= f.endTime) { Swal.fire('ผิดพลาด', 'เวลาไม่ถูกต้อง', 'error'); return; }
+
+      Swal.fire({ title: 'กำลังบันทึก...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res.success) { Swal.fire('สำเร็จ', res.message, 'success'); closeModal(); fetchAndRenderEvents(); } 
+          else Swal.fire('ล้มเหลว', res.message, 'error');
+        }).editBookingRecord(id, f, runtimeSessionKey);
+    }
+
+    function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
+
+    function handleAdminAction(status) {
+      const id = document.getElementById('modalBookingId').value;
+      Swal.fire({ title: 'ยืนยัน?', text: `เปลี่ยนสถานะเป็น "${status}" ใช่หรือไม่?`, icon: 'question', showCancelButton: true, confirmButtonColor: '#059669', confirmButtonText: 'บันทึก'
+      }).then((r) => {
+        if (r.isConfirmed) {
+          closeModal(); Swal.fire({ title: 'กำลังบันทึก...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+          google.script.run.withSuccessHandler(res => {
+            if (res.success) { Swal.fire('สำเร็จ!', res.message, 'success'); fetchAndRenderEvents(); } else Swal.fire('ล้มเหลว', res.message, 'error');
+          }).updateBookingStatus(id, status, runtimeSessionKey);
+        }
+      });
+    }
+
+    function deleteBookingAction() {
+      const id = document.getElementById('modalBookingId').value;
+      Swal.fire({ title: 'ยืนยันลบ?', text: "ลบแล้วกู้คืนไม่ได้!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#DC2626', confirmButtonText: 'ลบเลย'
+      }).then((r) => {
+        if (r.isConfirmed) {
+          closeModal(); Swal.fire({ title: 'กำลังลบ...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
+          google.script.run.withSuccessHandler(res => {
+            if (res.success) { Swal.fire('สำเร็จ!', res.message, 'success'); fetchAndRenderEvents(); } else Swal.fire('ล้มเหลว', res.message, 'error');
+          }).deleteBookingRecord(id, runtimeSessionKey);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
